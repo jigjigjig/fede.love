@@ -4,6 +4,7 @@ import {
   AsciiSpinnerGroup,
   SingleSpinner,
   SEQUENCES,
+  type SequenceConfig,
 } from "../components/AsciiSpinner";
 import { getAllThoughts } from "../lib/thoughts";
 import { getAllReads } from "../lib/reads";
@@ -11,6 +12,15 @@ import { getAllReads } from "../lib/reads";
 const thoughts = getAllThoughts();
 const reads = getAllReads();
 const EMAIL_ADDRESS = "cattaneofederico@protonmail.com";
+
+const NTS_PLAYER_REPO = "https://github.com/jigjigjig/nts-radio-mac-player";
+const NTS_PLAYER_DMG = `${NTS_PLAYER_REPO}/releases/latest/download/NTS-Radio-Player.dmg`;
+
+// A pulse going out, for the things-I-made section.
+const MADE_SEQUENCE: SequenceConfig = {
+  glyphs: ["·", "∙", "●", "◉", "◎", "◌"],
+  offsets: [-1, -1, 0, 0, 0, 0],
+};
 
 let hasBooted = false;
 
@@ -37,7 +47,7 @@ const glyphBoxStyle: React.CSSProperties = {
   verticalAlign: "baseline",
 };
 
-function StaticGlyph({ sequence }: { sequence: (typeof SEQUENCES)[number] }) {
+function StaticGlyph({ sequence }: { sequence: SequenceConfig }) {
   return (
     <span
       style={{
@@ -51,18 +61,17 @@ function StaticGlyph({ sequence }: { sequence: (typeof SEQUENCES)[number] }) {
 }
 
 function SpinnerSection({
-  sequenceIndex,
+  sequence,
   title,
   reducedMotion,
   children,
 }: {
-  sequenceIndex: number;
+  sequence: SequenceConfig;
   title: string;
   reducedMotion: boolean;
   children: React.ReactNode;
 }) {
   const [hovered, setHovered] = useState(false);
-  const sequence = SEQUENCES[sequenceIndex];
 
   return (
     <section
@@ -171,7 +180,7 @@ const Portfolio = () => {
 
       {booted && (
         <div className="space-y-14 animate-fade-in">
-          <SpinnerSection sequenceIndex={0} title="" reducedMotion={reducedMotion}>
+          <SpinnerSection sequence={SEQUENCES[0]} title="" reducedMotion={reducedMotion}>
             <div className="space-y-3 text-foreground leading-relaxed">
               <p>
                 Hey, I'm Federico. 
@@ -192,7 +201,33 @@ const Portfolio = () => {
           </SpinnerSection>
 
           <SpinnerSection
-            sequenceIndex={1}
+            sequence={MADE_SEQUENCE}
+            title="made"
+            reducedMotion={reducedMotion}
+          >
+            <div className="flex justify-between gap-4">
+              <a
+                href={NTS_PLAYER_REPO}
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground hover:text-accent hover-glow"
+              >
+                NTS Radio Player
+              </a>
+              <span className="text-muted-foreground shrink-0">
+                mac app ·{" "}
+                <a
+                  href={NTS_PLAYER_DMG}
+                  className="text-foreground hover:text-accent hover-glow"
+                >
+                  download
+                </a>
+              </span>
+            </div>
+          </SpinnerSection>
+
+          <SpinnerSection
+            sequence={SEQUENCES[1]}
             title="thoughts"
             reducedMotion={reducedMotion}
           >
@@ -211,7 +246,7 @@ const Portfolio = () => {
           </SpinnerSection>
 
           <SpinnerSection
-            sequenceIndex={2}
+            sequence={SEQUENCES[2]}
             title="reads"
             reducedMotion={reducedMotion}
           >
@@ -226,7 +261,7 @@ const Portfolio = () => {
           </SpinnerSection>
 
           <SpinnerSection
-            sequenceIndex={3}
+            sequence={SEQUENCES[3]}
             title="links"
             reducedMotion={reducedMotion}
           >
