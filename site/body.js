@@ -9,6 +9,9 @@
   const src = q.match(/[!-”]/g);
   const N = src.length;
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  // On a phone the browser's own bars come and go while you scroll. This much of
+  // the picture is kept ready below the edge, so the letters never stretch.
+  const SPARE = matchMedia("(pointer:coarse)").matches ? 140 : 0;
   const FONT = "Menlo,ui-monospace,Consolas,monospace";
   const mix = (a, b, t) => a + (b - a) * t;
   const clamp = (t) => max(0, min(1, t));
@@ -24,6 +27,7 @@
     return o.x;
   };
   const still = (x) => ({ x, v: 0 });
+  const tell = (node, key, value) => (node.setAttribute("aria-" + key, value), node);
   const el = (tag, props, ...kids) => {
     const node = Object.assign(D.createElement(tag), props);
     node.append(...kids);
@@ -295,20 +299,21 @@
   }
 
   // ---- measurements
-  let vw, vh, dpr, wide, K, size, pitch, adv, column, left, top, rise, drop;
+  let vw, vh, fold, dpr, wide, K, size, pitch, adv, column, left, top, rise, drop;
   const STEP = 260;
   function measure() {
-    vw = D.documentElement.clientWidth; vh = innerHeight;
+    vw = D.documentElement.clientWidth; vh = fold = innerHeight;
     dpr = min(3, devicePixelRatio || 1);
     wide = vw >= 900;
     const plan = vw > vh * 0.8 ? LAND : TALL;
     if (P !== plan) build(plan);
-    K = plan === LAND ? max(0.88, min(vw / 1440, vh / 900)) : max(vw / 390, min(vw / 390, vh / 780));
+    // However low the window, the star stays in it. On a phone on its side it rises from the edge.
+    K = plan === LAND ? max(0.62, min(max(0.88, min(vw / 1440, vh / 900)), 0.834 * vh / P.cy)) : min(1.6, vw / 390, 0.92 * vh / P.cy);
     size = wide ? max(16, min(20, round(17 * K))) : 16;
     pitch = round(size * 1.65);
     pen.font = "400 100px " + FONT;
     const m = pen.measureText("M");
-    adv = m.width / 100; rise = m.fontBoundingBoxAscent / 100; drop = m.fontBoundingBoxDescent / 100;
+    adv = m.width / 100; rise = (m.fontBoundingBoxAscent ?? 92.8) / 100; drop = (m.fontBoundingBoxDescent ?? 23.6) / 100;
     left = wide ? round(64 * K) : 20;
     top = wide ? round(vh * 0.2) : 84;
     column = min(62, floor((vw - left - 20) / size / adv));
@@ -369,8 +374,8 @@
   }
 
   // ---- ink: every letter on the page is one of these
-  const canvas = el("canvas", { ariaHidden: true });
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
+  const canvas = tell(el("canvas"), "hidden", true);
+  let gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
   const pen = el("canvas").getContext("2d", { willReadFrequently: false });
   const kinds = [...new Set([...src, "·", out, " "])];
   const glyph = new Map(kinds.map((c, i) => [c, c === gap ? kinds.indexOf(" ") : i]));
@@ -401,6 +406,8 @@
         gl.attachShader(p, s);
       });
     gl.linkProgram(p);
+    // A graphics card that can't do this gets the words.
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) { gl = 0; return; }
     gl.useProgram(p);
     u = Object.fromEntries([..."vwhcsge"].map((n) => [n, gl.getUniformLocation(p, n)]));
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -415,7 +422,7 @@
     g.textAlign = "center";
     [400, 700].forEach((weight, n) => {
       g.font = weight + " " + EM + "px " + FONT;
-      kinds.forEach((c, i) => g.fillText(c, (i % ACROSS + 0.5) * CW, (floor(i / ACROSS) + n * DOWN + 0.5) * CH + EM * 0.34));
+      kinds.forEach((c, i) => g.fillText(c === out ? c + String.fromCharCode(65038) : c, (i % ACROSS + 0.5) * CW, (floor(i / ACROSS) + n * DOWN + 0.5) * CH + EM * 0.34));
     });
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
@@ -445,7 +452,7 @@
   let cam = [1, 0, 0], poses = [], reading;
   const heat = new Float32Array(items.length), rings = new Float32Array(RINGS * 4 + 4), push = new Float32Array(RINGS + 1), grown = new Float32Array(RINGS + 1).fill(1);
   function survey() {
-    const w = P.w * K, h = P.h * K, ox = P === LAND ? P.cx / P.w * vw : P.cx * K, oy = max(0, (vh - h) * 0.5);
+    const w = P.w * K, h = P.h * K, ox = P === LAND ? P.cx / P.w * vw : (vw - w) / 2 + P.cx * K, oy = max(0, (vh - h) * 0.5);
     // With more notes than fit, the star steps back.
     const s = min(0, log((P.cy - 40) / (P.cy - min(...bands[RINGS - 1].points.map((p) => p[1])))));
     const far = { x: P.cx, y: P.cy, s, sx: ox, sy: oy + P.cy * K };
@@ -497,7 +504,7 @@
   // stay next to each other while its bends straighten.
   const X = new Float32Array(256), Y = new Float32Array(256), A = new Float32Array(256);
   function ink(k, x, y, turn, px, light, i) {
-    if (pool >= POOL || light <= 0.004 || y < -60 || y > vh + 60) return;
+    if (pool >= POOL || light <= 0.004 || y < -60 || y > fold + 60) return;
     data.set([x, y, turn, px, light, glyph.get(char(k)), items[i].ring, i, 1], (N + extras.length + pool++) * S);
   }
   const spotOf = (l, it, m) => [left + (m + 0.5) * l.px * adv, top + l.y - it.scroll + (l.high - (rise + drop) * l.px) / 2 + (rise - 0.34) * l.px];
@@ -591,8 +598,8 @@
       // than the last. Out: the title goes home, the rest goes dark where it is, at once.
       let wait = it.pause + (wide ? 0.07 : 0.16 + 0.34 * it.mark[1] * K / vh + 0.13 * (lines.filter((l) => l.kind === "h1").length - 1)), step = 0.032, busy = false, changed = it.fresh;
       for (const l of lines) {
-        const y = top + l.y - it.scroll, seen = y > -pitch * 2 && y < vh, lead = l.kind === "h1", o = l.ink;
-        const goal = open && (l.goal || y < vh - 6) ? 1 : 0;
+        const y = top + l.y - it.scroll, seen = y > -pitch * 2 && y < fold, lead = l.kind === "h1", o = l.ink;
+        const goal = open && (l.goal || y < fold - 6) ? 1 : 0;
         if (goal !== l.goal) {
           l.goal = goal;
           l.wait = 0;
@@ -643,7 +650,7 @@
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     const r = clamp(aside.x);
-    gl.uniform4f(u.v, vw, vh, dpr, 0);
+    gl.uniform4f(u.v, vw, vh + SPARE, dpr, 0);
     gl.uniform4f(u.w, ...cam, 1 - 0.3 * r - 0.16 * hush.x);
     gl.uniform2fv(u.h, trail);
     gl.uniform4f(u.c, P.cx, P.cy, P.unit * 0.09, gain);
@@ -664,7 +671,7 @@
     D.title = it ? it.title + " · Federico" : "Federico";
     root.classList.toggle("open", !!it);
     links.forEach((a, i) => (i === target ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-    root.style.height = (it ? ceil(top + it.set.end + vh * 0.35) : vh + RINGS * STEP) + "px";
+    root.style.height = (it ? ceil(top + it.set.end + vh * 0.35) : vh + SPARE + RINGS * STEP) + "px";
     if (!it) return;
     article.style.cssText = "left:" + left + "px;top:" + top + "px;width:" + ceil(column * size * adv + 2) + "px;font-size:" + size + "px";
     back.style.cssText = "width:" + (wide ? left + ceil(column * size * adv) + 4 : vw) + "px;box-sizing:border-box;padding-left:" + left + "px";
@@ -735,6 +742,8 @@
   const copy = (e) => {
     const i = items.findIndex((it) => it.url[0] === "m"), it = items[i];
     e.preventDefault();
+    const mail = () => (location.href = it.url);
+    if (!navigator.clipboard) return mail();
     navigator.clipboard.writeText(it.url.slice(7)).then(() => {
       const say = (word) => {
         links[i].textContent = word;
@@ -743,14 +752,15 @@
       say("copy!");
       clearTimeout(said);
       said = setTimeout(() => say(it.title), 1600);
-    }, () => (location.href = it.url));
+    }, mail);
   };
   const links = items.map((it, i) => {
     const a = el("a", { href: address(it) }, it.title);
     if (it.url[0] === "h") Object.assign(a, { target: "_blank", rel: "noreferrer" });
     a.onclick = it.url[0] === "m" ? copy : (e) => { quick = !it.url && !e.detail && i !== target; };
     a.onfocus = () => {
-      if (!a.matches(":focus-visible") || target >= 0) return;
+      if (target >= 0) return;
+      try { if (!a.matches(":focus-visible")) return; } catch {}     // Safari 15 doesn't know the word
       if (fall.x > 0.5) scrollTo(0, (RINGS - it.ring) * STEP);
       pointed = i; by = "key";
       warmth.forEach((o, n) => { o.x = n === i ? 1 : 0; o.v = 0; });      // keys don't wait for light
@@ -758,8 +768,8 @@
     a.onblur = () => { if (by === "key") pointed = -1; };
     return a;
   });
-  const nav = el("nav", { ariaLabel: "Everything here" }, el("ul", {}, ...links.map((a) => el("li", {}, a))));
-  const stage = el("a", { className: "stage", tabIndex: -1, draggable: false, ariaHidden: true });
+  const nav = tell(el("nav", {}, el("ul", {}, ...links.map((a) => el("li", {}, a)))), "label", "Everything here");
+  const stage = tell(el("a", { className: "stage", tabIndex: -1, draggable: false }), "hidden", true);
   const aim = (e) => {
     const i = touch(e.clientX, e.clientY);
     by = "hand";
@@ -785,10 +795,10 @@
   back.onclick = (e) => { quick = !e.detail; };
 
   D.head.append(el("style", { textContent:
-    "html{background:#000;color:#eceef5;scrollbar-width:none}html::-webkit-scrollbar{display:none}body{margin:0;position:relative;font:16px/1.65 " + FONT + ";-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}" +
-    "canvas,.stage{position:fixed;inset:0;width:100%;height:100%}.stage{display:block;user-select:none;-webkit-touch-callout:none}.stage:not([href]){cursor:default}" +
+    "html{background:#000;color:#eceef5;scrollbar-width:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}html::-webkit-scrollbar{display:none}body{margin:0;position:relative;font:16px/1.65 " + FONT + ";-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}" +
+    "canvas,.stage{position:fixed;inset:0;width:100%;height:100%}.stage{display:block;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.stage:not([href]){cursor:default}" +
     "nav{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}" +
-    ".open nav{visibility:hidden}.back{user-select:none}" +
+    ".open nav{visibility:hidden}.back{-webkit-user-select:none;user-select:none}" +
     "article{position:absolute;outline:0;font-variant-ligatures:none}article>*{position:absolute;margin:0;left:0;font-family:inherit;font-weight:400;white-space:pre}article span{display:block}" +
     "article a{color:inherit;text-decoration:underline;text-decoration-color:#8d9097;text-underline-offset:.3em;text-decoration-thickness:1px}article a:hover{text-decoration-color:#ff5a30}" +
     "a:focus-visible{outline:1px solid #ff5a30;outline-offset:4px}.stage:focus-visible{outline:0}" +
@@ -851,7 +861,8 @@
   function resize() {
     measure();
     canvas.width = round(vw * dpr);
-    canvas.height = round(vh * dpr);
+    canvas.height = round((vh + SPARE) * dpr);
+    canvas.style.height = vh + SPARE + "px";
     survey();
     lay();
     items.forEach((it, i) => {
@@ -870,7 +881,7 @@
     listenIn(0);
     stale = true;
   }
-  const ask = (url) => fetch(url, { signal: AbortSignal.timeout(9000) }).then((r) => r.json()).then(({ sway }) => {
+  const ask = (url) => fetch(url, { signal: AbortSignal.timeout?.(9000) }).then((r) => r.json()).then(({ sway }) => {
     if (!sway) return;
     if (!ridge(sway, clock() + 2e3) || !ridge(sway, clock() - 7e3)) skew = Date.parse(sway.at) + 36e4 + DELAY - Date.now();
     live = sway;
@@ -878,14 +889,14 @@
   const SITE = "https://fede.love/api/matterhorn";
   const listen = () => (location.protocol === "file:" ? ask(SITE) : ask("/api/matterhorn").catch(() => ask(SITE))).catch(() => {});
   history.scrollRestoration = "manual";
-  if (!gl) root.className = "plain";
   prepare();
+  if (!gl) root.className = "plain";
   target = slugNow();
   resize();
   Promise.race([listen(), new Promise((f) => setTimeout(f, 1200))]).then(() => (heard = true));
   setInterval(listen, 6e4);
   // A phone's toolbar sliding away is not a new size.
-  onresize = () => { if (wide || D.documentElement.clientWidth !== vw || abs(innerHeight - vh) > 140) resize(); };
+  onresize = () => { fold = innerHeight; if (!SPARE || D.documentElement.clientWidth !== vw || abs(fold - vh) > SPARE) resize(); };
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => { prepare(); resize(); });
   requestAnimationFrame(frame);
