@@ -589,7 +589,7 @@
       if (open) it.scroll = scrollY;
       // In: the title leads, the lines overlap it in reading order, each gap shorter
       // than the last. Out: the title goes home, the rest goes dark where it is, at once.
-      let wait = it.pause + (wide ? 0.07 : 0.16 + 0.34 * it.mark[1] * K / vh), step = 0.032, busy = false, changed = it.fresh;
+      let wait = it.pause + (wide ? 0.07 : 0.16 + 0.34 * it.mark[1] * K / vh + 0.13 * (lines.filter((l) => l.kind === "h1").length - 1)), step = 0.032, busy = false, changed = it.fresh;
       for (const l of lines) {
         const y = top + l.y - it.scroll, seen = y > -pitch * 2 && y < vh, lead = l.kind === "h1", o = l.ink;
         const goal = open && (l.goal || y < vh - 6) ? 1 : 0;
