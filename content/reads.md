@@ -1,5 +1,7 @@
-- Otherworlds | reading
+- My Struggle Pt. 2 | reading
+- Otherworlds | 2026-12
 - My Struggle Pt. 1 | 2026-10
+- Giovanni's Room | 2026-10
 - The Will to Change | 2026-09
 - Justine | 2026-09
 - Having Spent Life Seeking | 2026-08
