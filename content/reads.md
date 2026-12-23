@@ -1,6 +1,7 @@
-- Justine | reading
-- The Will to Change | reading
-- My Struggle Pt. 1 | reading
+- Otherworlds | reading
+- My Struggle Pt. 1 | 2026-10
+- The Will to Change | 2026-09
+- Justine | 2026-09
 - Having Spent Life Seeking | 2026-08
 - Beauty and Sadness | 2026-08
 - Is a River Alive? | 2026-07
