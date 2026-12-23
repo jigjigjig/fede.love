@@ -307,7 +307,8 @@
     wide = vw >= 900;
     const plan = vw > vh * 0.8 ? LAND : TALL;
     if (P !== plan) build(plan);
-    K = plan === LAND ? max(0.88, min(vw / 1440, vh / 900)) : max(vw / 390, min(vw / 390, vh / 780));
+    // However low the window, the star stays in it. On a phone on its side it rises from the edge.
+    K = plan === LAND ? max(0.62, min(max(0.88, min(vw / 1440, vh / 900)), 0.834 * vh / P.cy)) : min(1.6, vw / 390, 0.92 * vh / P.cy);
     size = wide ? max(16, min(20, round(17 * K))) : 16;
     pitch = round(size * 1.65);
     pen.font = "400 100px " + FONT;
@@ -451,7 +452,7 @@
   let cam = [1, 0, 0], poses = [], reading;
   const heat = new Float32Array(items.length), rings = new Float32Array(RINGS * 4 + 4), push = new Float32Array(RINGS + 1), grown = new Float32Array(RINGS + 1).fill(1);
   function survey() {
-    const w = P.w * K, h = P.h * K, ox = P === LAND ? P.cx / P.w * vw : P.cx * K, oy = max(0, (vh - h) * 0.5);
+    const w = P.w * K, h = P.h * K, ox = P === LAND ? P.cx / P.w * vw : (vw - w) / 2 + P.cx * K, oy = max(0, (vh - h) * 0.5);
     // With more notes than fit, the star steps back.
     const s = min(0, log((P.cy - 40) / (P.cy - min(...bands[RINGS - 1].points.map((p) => p[1])))));
     const far = { x: P.cx, y: P.cy, s, sx: ox, sy: oy + P.cy * K };
