@@ -58,7 +58,7 @@ const PICTURE = "A star made of glowing orange source code. Lines of text run ar
 const meta = (key, value) => `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${value}">`;
 const head = [
   `<meta charset="utf-8">`,
-  meta("viewport", "width=device-width"),
+  meta("viewport", "width=device-width, initial-scale=1"),
   `<title>Federico</title>`,
   meta("description", ABOUT),
   meta("theme-color", "#000000"),
